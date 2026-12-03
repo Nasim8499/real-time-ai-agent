@@ -1,4 +1,13 @@
-import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from "playwright-core";
+import type { Browser, BrowserContext, CDPSession, Page } from "playwright-core";
+
+// playwright-core is loaded lazily: importing it at module scope breaks the
+// serverless bundle for every route that only needs the DB.
+type ChromiumMod = typeof import("playwright-core");
+let chromiumMod: Promise<ChromiumMod> | null = null;
+function loadChromium(): Promise<ChromiumMod> {
+  chromiumMod ??= import("playwright-core");
+  return chromiumMod;
+}
 
 export const VIEWPORT = { width: 1280, height: 800 };
 
@@ -42,13 +51,14 @@ async function resolveChromium(): Promise<{ path?: string; args: string[] }> {
 async function getBrowser(): Promise<Browser> {
   if (!g.__pwBrowser) {
     g.__pwBrowser = resolveChromium()
-      .then(({ path, args }) =>
-        chromium.launch({
+      .then(async ({ path, args }) => {
+        const { chromium } = await loadChromium();
+        return chromium.launch({
           headless: true,
           executablePath: path,
           args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", ...args],
-        }),
-      )
+        });
+      })
       .then((b) => {
         b.on("disconnected", () => {
           g.__pwBrowser = null;
