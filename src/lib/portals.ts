@@ -40,7 +40,7 @@ export const PORTALS: Portal[] = [
     code: "SG",
     country: "Singapore",
     authority: "Ministry of Manpower — EP eService",
-    url: "https://www.mom.gov.sg/eservices/apply-work-pass",
+    url: "https://www.mom.gov.sg/eservices",
     fields: [
       { key: "passport", label: "Passport number", placeholder: "E12345678" },
       { key: "expiry", label: "Passport expiry", placeholder: "2032-01-30" },
@@ -105,7 +105,7 @@ export const PORTALS: Portal[] = [
     code: "KW",
     country: "Kuwait",
     authority: "Ministry of Interior — Work Visa",
-    url: "https://www.moi.gov.kw/",
+    url: "https://www.moi.gov.kw/en",
     fields: [
       { key: "passport", label: "Passport number", placeholder: "K1122334" },
       { key: "expiry", label: "Passport expiry", placeholder: "2030-03-21" },
