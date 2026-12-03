@@ -97,6 +97,11 @@ export default function Workbench() {
 
   const portal = useMemo(() => portals.find((p) => p.code === country), [portals, country]);
   const current = useMemo(() => rows.find((r) => r.id === selected) ?? null, [rows, selected]);
+  /** The form always follows the selected applicant's own country, not the picker. */
+  const formPortal = useMemo(
+    () => (current ? (portals.find((p) => p.code === current.countryCode) ?? null) : null),
+    [portals, current],
+  );
 
   useEffect(() => {
     if (current) setForm(current.fields ?? {});
@@ -191,8 +196,8 @@ export default function Workbench() {
     await load();
   }
 
-  const filled = portal ? portal.fields.filter((f) => (form[f.key] ?? "").trim()).length : 0;
-  const ready = portal ? filled === portal.fields.length : false;
+  const filled = formPortal ? formPortal.fields.filter((f) => (form[f.key] ?? "").trim()).length : 0;
+  const ready = formPortal ? filled === formPortal.fields.length : false;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -472,13 +477,13 @@ export default function Workbench() {
                 </select>
               </div>
 
-              {!current || !portal ? (
+              {!current || !formPortal ? (
                 <p className="text-sm text-neutral-500">Pick an applicant to fill their portal form.</p>
               ) : (
                 <div className="space-y-4">
-                  <Meter filled={filled} total={portal.fields.length} />
+                  <Meter filled={filled} total={formPortal.fields.length} />
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {portal.fields.map((f) => (
+                    {formPortal.fields.map((f) => (
                       <label key={f.key} className="text-sm">
                         <span className="mb-1 block text-neutral-600">{f.label}</span>
                         <input
@@ -493,10 +498,10 @@ export default function Workbench() {
                   </div>
                   <div>
                     <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
-                      {portal.country} required documents
+                      {formPortal.country} required documents
                     </p>
                     <ul className="flex flex-wrap gap-2">
-                      {portal.documents.map((d) => (
+                      {formPortal.documents.map((d) => (
                         <li key={d} className="rounded-full border border-black/10 px-3 py-1.5 text-xs text-neutral-700">
                           {d}
                         </li>
@@ -532,7 +537,7 @@ export default function Workbench() {
                       ? current.approved
                         ? "All fields complete and approved. Submit and payment are live."
                         : "Fields complete. Submit stays locked until you approve."
-                      : `Locked: ${portal.fields.length - filled} field(s) still empty.`}
+                      : `Locked: ${formPortal.fields.length - filled} field(s) still empty.`}
                   </p>
                 </div>
               )}
