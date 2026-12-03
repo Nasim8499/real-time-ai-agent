@@ -1,1 +1,45 @@
 @import "tailwindcss";
+
+/* animated wordmark: typography-style logo */
+.ns-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  color: #111;
+  letter-spacing: -0.03em;
+  animation: ns-breathe 6s ease-in-out infinite;
+}
+
+.ns-ai {
+  margin-left: 2px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #111 0%, #2d7a56 25%, #7fe3bd 50%, #2d7a56 75%, #111 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ns-shimmer 5.5s linear infinite;
+}
+
+.ns-dot {
+  animation: ns-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes ns-shimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 220% 50%; }
+}
+
+@keyframes ns-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.86; }
+}
+
+@keyframes ns-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ns-wordmark, .ns-ai, .ns-dot { animation: none; }
+}

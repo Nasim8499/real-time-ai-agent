@@ -53,3 +53,33 @@ export const searchLog = pgTable("search_log", {
   hits: integer("hits").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Single-row personal profile: identity, GitHub sync, plugins and connectors. */
+export const profile = pgTable("profile", {
+  id: text("id").primaryKey().default("me"),
+  name: text("name").notNull().default("Nasim"),
+  email: text("email").notNull().default(""),
+  handle: text("handle").notNull().default("nasim8499"),
+  timezone: text("timezone").notNull().default("Asia/Dhaka"),
+  githubRepo: text("github_repo").notNull().default("Nasim8499/real-time-ai-agent"),
+  githubBranch: text("github_branch").notNull().default("main"),
+  githubToken: text("github_token").notNull().default(""),
+  autoSync: boolean("auto_sync").notNull().default(true),
+  plugins: jsonb("plugins").$type<Record<string, boolean>>().notNull().default({}),
+  connectors: jsonb("connectors").$type<Record<string, string>>().notNull().default({}),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastSyncSha: text("last_sync_sha").notNull().default(""),
+  lastSyncMessage: text("last_sync_message").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Personal access tokens that let an outside AI agent (Gemini, Claude, Cursor) drive this workbench over MCP. */
+export const apiTokens = pgTable("api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  label: text("label").notNull().default("AI agent"),
+  prefix: text("prefix").notNull().default(""),
+  hash: text("hash").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});

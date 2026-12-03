@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LivePreview, { SCENIC } from "./LivePreview";
+import Profile from "./Profile";
 import SettingsModal from "./SettingsModal";
 import Workbench from "./Workbench";
 
@@ -203,7 +204,10 @@ export default function ChatApp() {
 
   const active = agents.find((a) => a.id === activeId) ?? null;
 
-  const [view, setView] = useState<"agents" | "workbench">("agents");
+  const [view, setView] = useState<"agents" | "workbench" | "profile">("agents");
+  const [drag, setDrag] = useState<number | null>(null);
+  const [ownerName, setOwnerName] = useState("");
+  const touch = useRef<{ x: number; y: number; active: boolean; mode: "open" | "close" | null }>({ x: 0, y: 0, active: false, mode: null });
   const [jump, setJump] = useState<{
     agents: { id: string; name: string; color: string }[];
     portals: { code: string; country: string; authority: string; url: string }[];
@@ -244,6 +248,13 @@ export default function ChatApp() {
     if (activeRef.current !== id) return;
     setMsgs(r.messages);
     setRunning(r.running);
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/profile")
+      .then((r) => r.json())
+      .then((r) => setOwnerName(r?.profile?.name || ""))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -373,17 +384,68 @@ export default function ChatApp() {
     return agents.filter((a) => a.name.toLowerCase().includes(q) || (a.lastMessage ?? "").toLowerCase().includes(q));
   }, [agents, search]);
 
+  /* finger-gesture drawer: swipe from the left edge to open, swipe left to close */
+  const SIDEBAR_W = 340;
+
+  function onTouchStart(e: React.TouchEvent) {
+    if (typeof window === "undefined" || window.innerWidth >= 768) return;
+    const t = e.touches[0];
+    touch.current = { x: t.clientX, y: t.clientY, active: true, mode: drawer ? "close" : t.clientX < 44 ? "open" : null };
+  }
+
+  function onTouchMove(e: React.TouchEvent) {
+    const st = touch.current;
+    if (!st.active || !st.mode) return;
+    const t = e.touches[0];
+    const dx = t.clientX - st.x;
+    const dy = t.clientY - st.y;
+    if (Math.abs(dy) > Math.abs(dx) + 14) {
+      st.active = false;
+      setDrag(null);
+      return;
+    }
+    if (st.mode === "open") setDrag(Math.max(0, Math.min(dx, SIDEBAR_W)));
+    else setDrag(Math.max(0, Math.min(SIDEBAR_W + dx, SIDEBAR_W)));
+  }
+
+  function onTouchEnd() {
+    const st = touch.current;
+    if (st.active && st.mode) {
+      if (st.mode === "open") setDrawer((drag ?? 0) > SIDEBAR_W / 3);
+      else setDrawer((drag ?? SIDEBAR_W) > SIDEBAR_W / 2);
+    }
+    setDrag(null);
+    st.active = false;
+    st.mode = null;
+  }
+
   return (
-    <div className="h-dvh bg-[#f0f0ee] md:p-3">
+    <div className="h-dvh bg-[#f0f0ee] md:p-3" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
       <div className="relative flex h-full overflow-hidden bg-[#fcfcfb] md:rounded-[28px] md:border md:border-black/10 md:shadow-sm">
-        {drawer && <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setDrawer(false)} />}
+        {drawer || (drag !== null && drag > 0) ? (
+          <div
+            className="fixed inset-0 z-30 bg-black/30 transition-opacity md:hidden"
+            style={{ opacity: drag !== null ? Math.min(drag / SIDEBAR_W, 1) : 1 }}
+            onClick={() => setDrawer(false)}
+          />
+        ) : null}
 
         {/* sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-[86%] max-w-[360px] shrink-0 flex-col bg-[#fcfcfb] shadow-xl transition-transform md:static md:z-auto md:w-[300px] md:translate-x-0 md:shadow-none lg:w-[340px] ${
-            drawer ? "translate-x-0" : "-translate-x-full"
-          }`}
+          className={`fixed inset-y-0 left-0 z-40 flex w-[86%] max-w-[360px] shrink-0 flex-col bg-[#fcfcfb] shadow-xl md:static md:z-auto md:w-[300px] md:translate-x-0 md:shadow-none lg:w-[340px] ${
+            drag !== null ? "" : "transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]"
+          } ${drawer ? "translate-x-0" : "-translate-x-full"}`}
+          style={drag !== null ? { transform: `translateX(${drag}px)` } : undefined}
         >
+          <div className="flex items-center gap-2.5 px-4 pt-4">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#111]">
+              <span className="ns-dot h-2 w-2 rounded-full bg-[#7fe3bd]" />
+            </span>
+            <span className="ns-wordmark text-[19px] font-semibold tracking-tight">
+              nspace<span className="ns-ai">ai</span>
+            </span>
+          </div>
+
           <div className="flex items-center gap-2 p-4 pb-2">
             <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border border-black/15 bg-[#f6f6f4] px-3.5 py-2.5 text-neutral-500">
               <Icon name="search" className="h-5 w-5 shrink-0" />
@@ -514,11 +576,24 @@ export default function ChatApp() {
             {loaded && !filtered.length && <p className="p-4 text-sm text-neutral-400">No agents found.</p>}
           </nav>
 
-          <div className="flex items-center gap-3 border-t border-black/5 p-4">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-200/70 text-sm font-medium text-neutral-600">
-              You
-            </span>
-            <span className="flex-1 text-[17px] font-medium">Workspace</span>
+          <div className="flex items-center gap-2 border-t border-black/5 p-3">
+            <button
+              onClick={() => {
+                setView("profile");
+                setDrawer(false);
+              }}
+              className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 text-left transition ${
+                view === "profile" ? "bg-[#efefed]" : "hover:bg-[#f5f5f3]"
+              }`}
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-neutral-200/70 text-sm font-medium text-neutral-600">
+                {(ownerName || "You").slice(0, 2)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[17px] font-medium">{ownerName || "Workspace"}</span>
+                <span className="block truncate text-sm text-neutral-500">Profile, plugins, MCP</span>
+              </span>
+            </button>
             <button
               onClick={() => setSettings(true)}
               title="Settings"
@@ -532,6 +607,8 @@ export default function ChatApp() {
         {/* main */}
         {view === "workbench" ? (
           <Workbench />
+        ) : view === "profile" ? (
+          <Profile />
         ) : (
         <main className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center gap-3 border-b border-black/5 px-3 py-3 md:px-6">
