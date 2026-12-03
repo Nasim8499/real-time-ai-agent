@@ -112,6 +112,13 @@ function startReaper() {
   g.__pwReaper.unref();
 }
 
+/** How many browser sessions this instance is currently holding open. */
+export function liveSessions(): number {
+  let n = 0;
+  for (const s of sessions.values()) if (!s.closed) n++;
+  return n;
+}
+
 export function peekSession(agentId: string): Session | undefined {
   const s = sessions.get(agentId);
   return s && !s.closed ? s : undefined;

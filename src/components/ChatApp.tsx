@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LivePreview, { SCENIC } from "./LivePreview";
 import SettingsModal from "./SettingsModal";
+import Workbench from "./Workbench";
 
 type Agent = {
   id: string;
@@ -202,6 +203,35 @@ export default function ChatApp() {
 
   const active = agents.find((a) => a.id === activeId) ?? null;
 
+  const [view, setView] = useState<"agents" | "workbench">("agents");
+  const [jump, setJump] = useState<{
+    agents: { id: string; name: string; color: string }[];
+    portals: { code: string; country: string; authority: string; url: string }[];
+    applicants: { id: string; applicant: string; country: string; status: string }[];
+  }>({ agents: [], portals: [], applicants: [] });
+
+  // real-time quick jump: agents, official portals, watchlist applicants
+  useEffect(() => {
+    const q = search.trim();
+    if (!q) {
+      setJump({ agents: [], portals: [], applicants: [] });
+      return;
+    }
+    let dead = false;
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then((x) => x.json());
+        if (!dead) setJump({ agents: r.agents ?? [], portals: r.portals ?? [], applicants: r.applicants ?? [] });
+      } catch {
+        /* ignore */
+      }
+    }, 160);
+    return () => {
+      dead = true;
+      clearTimeout(t);
+    };
+  }, [search]);
+
   const loadAgents = useCallback(async () => {
     const r = await fetch("/api/agents").then((r) => r.json());
     setAgents(r.agents);
@@ -373,6 +403,87 @@ export default function ChatApp() {
             </button>
           </div>
 
+          <div className="mx-3 mb-2 flex gap-1 rounded-2xl bg-black/5 p-1">
+            {([
+              ["agents", "Agents"],
+              ["workbench", "Workbench"],
+            ] as const).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => {
+                  setView(k);
+                  setDrawer(false);
+                }}
+                className={`flex-1 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                  view === k ? "bg-white shadow-sm" : "text-neutral-600"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {search.trim() && (jump.agents.length || jump.portals.length || jump.applicants.length) > 0 && (
+            <div className="mx-3 mb-2 max-h-[45vh] space-y-3 overflow-y-auto rounded-2xl border border-black/10 bg-white p-3 text-left">
+              {jump.agents.length > 0 && (
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">Agents</p>
+                  {jump.agents.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => {
+                        setView("agents");
+                        setActiveId(a.id);
+                        setSearch("");
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-neutral-100"
+                    >
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color }} />
+                      <span className="truncate">{a.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {jump.portals.length > 0 && (
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">Official portals</p>
+                  {jump.portals.map((p) => (
+                    <a
+                      key={p.code}
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block rounded-xl px-2 py-1.5 text-sm hover:bg-neutral-100"
+                    >
+                      <span className="block truncate font-medium">{p.country}</span>
+                      <span className="block truncate text-xs text-neutral-500">{p.authority}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+              {jump.applicants.length > 0 && (
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">Watchlist</p>
+                  {jump.applicants.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => {
+                        setView("workbench");
+                        setSearch("");
+                      }}
+                      className="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-neutral-100"
+                    >
+                      <span className="block truncate font-medium">{a.applicant}</span>
+                      <span className="block truncate text-xs text-neutral-500">
+                        {a.country} · {a.status}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <nav className="flex-1 space-y-1 overflow-y-auto p-3">
             {!loaded && <p className="p-4 text-sm text-neutral-400">Loading…</p>}
             {filtered.map((a) => (
@@ -419,6 +530,9 @@ export default function ChatApp() {
         </aside>
 
         {/* main */}
+        {view === "workbench" ? (
+          <Workbench />
+        ) : (
         <main className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center gap-3 border-b border-black/5 px-3 py-3 md:px-6">
             <button onClick={() => setDrawer(true)} className="rounded-full p-2 hover:bg-neutral-100 md:hidden">
@@ -623,6 +737,7 @@ export default function ChatApp() {
             </div>
           </div>
         </main>
+        )}
       </div>
 
       {settings && <SettingsModal onClose={() => setSettings(false)} />}
