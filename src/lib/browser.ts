@@ -21,14 +21,34 @@ const g = globalThis as typeof globalThis & {
 
 const sessions = (g.__pwSessions ??= new Map<string, Session>());
 
+const SERVERLESS = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+/** Resolve a Chromium binary: explicit path, else the serverless build. */
+async function resolveChromium(): Promise<{ path?: string; args: string[] }> {
+  if (process.env.CHROMIUM_PATH) return { path: process.env.CHROMIUM_PATH, args: [] };
+  if (SERVERLESS) {
+    try {
+      const mod: any = await import("@sparticuz/chromium");
+      const pkg = mod.default ?? mod;
+      const path = await pkg.executablePath();
+      return { path, args: pkg.args ?? [] };
+    } catch (e) {
+      console.error("serverless chromium unavailable", e);
+    }
+  }
+  return { args: [] };
+}
+
 async function getBrowser(): Promise<Browser> {
   if (!g.__pwBrowser) {
-    g.__pwBrowser = chromium
-      .launch({
-        headless: true,
-        executablePath: process.env.CHROMIUM_PATH || undefined,
-        args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
-      })
+    g.__pwBrowser = resolveChromium()
+      .then(({ path, args }) =>
+        chromium.launch({
+          headless: true,
+          executablePath: path,
+          args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", ...args],
+        }),
+      )
       .then((b) => {
         b.on("disconnected", () => {
           g.__pwBrowser = null;
