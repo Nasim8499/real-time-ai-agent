@@ -7,6 +7,7 @@ import { AGENT_COLORS, isRunning, seedIfEmpty } from "@/lib/agent";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  try {
   await seedIfEmpty();
   const rows = await db
     .select({
@@ -21,6 +22,10 @@ export async function GET() {
     .from(agents)
     .orderBy(desc(agents.updatedAt));
   return NextResponse.json({ agents: rows.map((r) => ({ ...r, running: isRunning(r.id) })) });
+  } catch (e) {
+    const err = e as Error;
+    return NextResponse.json({ error: err?.message ?? "unknown", stack: err?.stack?.split("\n").slice(0, 6) }, { status: 500 });
+  }
 }
 
 export async function POST(req: Request) {
