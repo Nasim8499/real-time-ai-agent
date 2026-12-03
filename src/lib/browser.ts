@@ -332,3 +332,13 @@ export async function sendInput(agentId: string, ev: InputEvent) {
     }
   }
 }
+
+/** Ops check: can this deployment launch Chromium at all? */
+export async function selftest(): Promise<{ ok: boolean; version?: string; error?: string }> {
+  try {
+    const b = await getBrowser();
+    return { ok: true, version: b.version() };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

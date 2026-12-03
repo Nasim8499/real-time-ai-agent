@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "src/app/api/browser/**": { "maxDuration": 60, "memory": 2048 },
+    "src/app/api/agents/**": { "maxDuration": 60, "memory": 2048 }
+  }
+}
