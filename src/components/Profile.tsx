@@ -51,14 +51,33 @@ function copySync(text: string) {
   }
 }
 
-async function copy(text: string) {
+/** last resort: leave the text selected so one keystroke copies it */
+function selectFallback(text: string) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.left = "0";
+  ta.style.top = "0";
+  ta.style.width = "1px";
+  ta.style.height = "1px";
+  ta.style.opacity = "0.01";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  window.setTimeout(() => ta.remove(), 20000);
+}
+
+async function copy(text: string): Promise<"copied" | "selected"> {
   // run the synchronous path first so the click gesture is still active
-  if (copySync(text)) return true;
+  if (copySync(text)) return "copied";
   try {
     await navigator.clipboard.writeText(text);
-    return true;
+    return "copied";
   } catch {
-    return false;
+    selectFallback(text);
+    return "selected";
   }
 }
 
@@ -168,8 +187,8 @@ export default function Profile() {
     if (r.token) {
       setNewToken(r.token);
       await load();
-      await copy(r.token);
-      flash("Token created and copied");
+      const cr = await copy(r.token);
+      flash(cr === "copied" ? "Token created and copied" : "Token created. Press Ctrl or ⌘ + C to copy it.");
     } else {
       flash(r.error ?? "Could not create token");
     }
@@ -182,8 +201,8 @@ export default function Profile() {
   }
 
   async function copyText(text: string, msg: string) {
-    const ok = await copy(text);
-    flash(ok ? msg : "Copy failed, select the text manually");
+    const r = await copy(text);
+    flash(r === "copied" ? msg : "Text selected. Press Ctrl or ⌘ + C to copy.");
   }
 
   if (!data) return <div className="flex-1 p-8 text-sm text-neutral-400">Loading profile…</div>;
